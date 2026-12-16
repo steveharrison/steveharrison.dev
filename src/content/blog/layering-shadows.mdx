@@ -1,0 +1,43 @@
+---
+title: 'Layering Shadows'
+description: ''
+pubDate: 'Dec 16 2026'
+---
+
+import ShadowPlayground from '../../components/ShadowPlayground.astro';
+
+Today, I was using [ElevenLabs](https://elevenlabs.io/), and I simply love the drop shadow around their input boxes!
+
+![Alt text](./screenshot-2026-12-15-at-12-11-03-pm.png)
+
+Asking Claude to tell me how it was constructed, I realised that it was actually made up of six shadows, stacked to build up the effect. Here's the CSS behind it, which comes from ElevenLabs' `shadow-natural-md` Tailwind class:
+
+```css
+box-shadow:
+  0 0 0 1px rgba(0, 0, 0, 0.06),
+  0 1px 1px -0.5px rgba(0, 0, 0, 0.06),
+  0 3px 3px -1.5px rgba(0, 0, 0, 0.06),
+  0 6px 6px -3px rgba(0, 0, 0, 0.06),
+  0 12px 12px -6px rgba(0, 0, 0, 0.04),
+  0 24px 24px -12px rgba(0, 0, 0, 0.04);
+```
+
+The first layer is a 1px ring that outlines the box. Each of the other five is pushed down by its y-offset, blurred by the same amount and pulled in by a negative spread of half that, so they hide behind the box at the top and build up along the bottom.
+
+Turns out, this technique has been around for a while, and there are some great articles that go into more detail:
+
+https://tobiasahlin.com/blog/layered-smooth-box-shadows/
+
+https://www.joshwcomeau.com/css/designing-shadows/
+
+[TailwindCSS](https://tailwindcss.com) shadows are also layered by default.
+
+Why layer shadows rather than just having one? The default `box-shadow` only gives us a small amount of control. We may want the shadow to have a large amount of blur (which would require large blur & spread values), but also have crispy definition around the edge of the element (which is only possible when the shadow has a small blur & spread). By overlaying multiple shadows, we can get the best of both worlds. It also allows us to approximate how shadows look in the real world, where the shadow is most intense close to the object (where there is the least amount of light), then fades away further from the object (where more light can hit the surface).
+
+The CSS [`filter: drop-shadow()`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/filter-function/drop-shadow) function is also promising and produces a more natural shadow out of the box.
+
+Here's a playground to see what each layer adds. Switch layers off, change their offsets and opacities, or exaggerate the whole thing to see how the effect adds up:
+
+<ShadowPlayground />
+
+Voilà!

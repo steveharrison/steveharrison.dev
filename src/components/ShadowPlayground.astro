@@ -1,0 +1,309 @@
+---
+// An interactive take on ElevenLabs' text-box shadow (Tailwind's shadow-natural-md):
+// a 1px ring plus five soft layers. Each layer is pushed down by its y-offset, blurred
+// by the same amount and pulled in by a negative spread, so the layers hide behind the
+// box at the top and pile up along the bottom. Toggle and tune each layer to see what it adds.
+const layers = [
+	{ y: 1, alpha: 6 },
+	{ y: 3, alpha: 6 },
+	{ y: 6, alpha: 6 },
+	{ y: 12, alpha: 4 },
+	{ y: 24, alpha: 4 },
+];
+---
+
+<figure class="shadow-playground">
+	<div class="stage" data-stage>
+		<div class="box" data-box>
+			<p class="box-text">The quick brown fox jumps over the lazy dog.</p>
+			<div class="box-footer">
+				<span class="box-meta">43 / 5,000</span>
+				<span class="box-button">Generate speech</span>
+			</div>
+		</div>
+	</div>
+
+	<div class="controls">
+		<fieldset class="group">
+			<legend>Layers</legend>
+			<div class="layer">
+				<label class="toggle"><input type="checkbox" data-ring-on checked /> Ring</label>
+				<label class="slider">
+					<span>Opacity <output data-ring-alpha-out>6%</output></span>
+					<input type="range" min="0" max="30" step="1" value="6" data-ring-alpha />
+				</label>
+			</div>
+			{layers.map((layer, i) => (
+				<div class="layer" data-layer>
+					<label class="toggle"><input type="checkbox" data-on checked /> Layer {i + 1}</label>
+					<label class="slider">
+						<span>Y <output data-y-out>{layer.y}px</output></span>
+						<input type="range" min="0" max="64" step="1" value={layer.y} data-y />
+					</label>
+					<label class="slider">
+						<span>Opacity <output data-alpha-out>{layer.alpha}%</output></span>
+						<input type="range" min="0" max="30" step="1" value={layer.alpha} data-alpha />
+					</label>
+				</div>
+			))}
+		</fieldset>
+
+		<fieldset class="group">
+			<legend>Everything</legend>
+			<label class="slider">
+				<span>Spread (× −offset) <output data-spread-out>0.5</output></span>
+				<input type="range" min="0" max="1" step="0.05" value="0.5" data-spread />
+			</label>
+			<label class="slider">
+				<span>Corner radius <output data-radius-out>16px</output></span>
+				<input type="range" min="0" max="32" step="1" value="16" data-radius />
+			</label>
+			<label class="toggle"><input type="checkbox" data-exaggerate /> Exaggerate (×4 opacity)</label>
+			<label class="toggle"><input type="checkbox" data-grey-bg /> Grey background</label>
+			<button type="button" class="reset" data-reset>Reset</button>
+		</fieldset>
+	</div>
+
+	<pre class="css-out"><code data-css></code></pre>
+</figure>
+
+<script>
+	// A tiny CSS highlighter for the live output, in the same GitHub light colours that
+	// Expressive Code uses for the site's static code blocks.
+	function highlightCss(css: string) {
+		const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+		const span = (cls: string, t: string) => `<span class="tok-${cls}">${esc(t)}</span>`;
+		const value = (v: string) =>
+			v.replace(/([a-z-]+)(?=\()|(-?\.?\d[\d.]*)([a-z%]*)|[^a-z\d.-]+|[a-z-]+/gi, (m, fn, num, unit) => {
+				if (fn) return span('fn', fn);
+				if (num !== undefined) return span('num', num) + (unit ? span('unit', unit) : '');
+				return /^[a-z-]+$/i.test(m) ? span('kw', m) : esc(m);
+			});
+		return css
+			.split('\n')
+			.map((line) => {
+				let m;
+				if ((m = line.match(/^(\s*)([^\s{]+)(\s*\{)$/))) return m[1] + span('sel', m[2]) + esc(m[3]);
+				if ((m = line.match(/^(\s*)([a-z-]+)(:)(.*)$/i))) return m[1] + span('prop', m[2]) + esc(m[3]) + value(m[4]);
+				return value(line);
+			})
+			.join('\n');
+	}
+
+	for (const root of document.querySelectorAll<HTMLElement>('.shadow-playground')) {
+		const $ = <T extends Element = HTMLInputElement>(sel: string) => root.querySelector<T>(sel)!;
+		const box = $<HTMLElement>('[data-box]');
+		const stage = $<HTMLElement>('[data-stage]');
+		const code = $<HTMLElement>('[data-css]');
+		const layerRows = [...root.querySelectorAll<HTMLElement>('[data-layer]')];
+		const inputs = [...root.querySelectorAll<HTMLInputElement>('input')];
+		const defaults = inputs.map((i) => (i.type === 'checkbox' ? i.checked : i.value));
+
+		const fmt = (n: number) => `${Number(n.toFixed(2))}px`.replace(/^0\./, '.').replace(/^-0\./, '-.').replace(/^0px$/, '0');
+		const alpha = (pct: number, boost: number) => Number(Math.min(1, (pct / 100) * boost).toFixed(3));
+
+		function render() {
+			const boost = $('[data-exaggerate]').checked ? 4 : 1;
+			const ratio = Number($('[data-spread]').value);
+			const radius = Number($('[data-radius]').value);
+			const shadows: string[] = [];
+
+			const ringAlpha = Number($('[data-ring-alpha]').value);
+			$('[data-ring-alpha-out]').textContent = `${ringAlpha}%`;
+			if ($('[data-ring-on]').checked) shadows.push(`0 0 0 1px rgba(0,0,0,${alpha(ringAlpha, boost)})`);
+
+			for (const row of layerRows) {
+				const q = (s: string) => row.querySelector<HTMLInputElement>(s)!;
+				const y = Number(q('[data-y]').value);
+				const a = Number(q('[data-alpha]').value);
+				q('[data-y-out]').textContent = `${y}px`;
+				q('[data-alpha-out]').textContent = `${a}%`;
+				const on = q('[data-on]').checked;
+				row.classList.toggle('is-off', !on);
+				if (on) shadows.push(`0 ${fmt(y)} ${fmt(y)} ${fmt(-y * ratio)} rgba(0,0,0,${alpha(a, boost)})`);
+			}
+
+			$('[data-spread-out]').textContent = String(ratio);
+			$('[data-radius-out]').textContent = `${radius}px`;
+			stage.classList.toggle('is-grey', $('[data-grey-bg]').checked);
+
+			const value = shadows.length ? shadows.join(',\n    ') : 'none';
+			box.style.boxShadow = shadows.join(', ') || 'none';
+			box.style.borderRadius = `${radius}px`;
+			code.innerHTML = highlightCss(`.box {\n  border-radius: ${radius}px;\n  box-shadow:\n    ${value};\n}`);
+		}
+
+		root.addEventListener('input', render);
+		$<HTMLButtonElement>('[data-reset]').addEventListener('click', () => {
+			inputs.forEach((input, i) => {
+				if (input.type === 'checkbox') input.checked = defaults[i] as boolean;
+				else input.value = defaults[i] as string;
+			});
+			render();
+		});
+		render();
+	}
+</script>
+
+<style>
+	.shadow-playground {
+		margin: 2em 0;
+		font-family: system-ui, sans-serif;
+		font-size: 0.875rem;
+	}
+
+	.stage {
+		display: grid;
+		place-items: center;
+		padding: 56px 24px 72px;
+		border-radius: 16px;
+		background: #fff;
+		outline: 1px solid rgba(0, 0, 0, 0.08);
+		transition: background-color 0.2s var(--ease-out);
+	}
+	.stage.is-grey {
+		background: #f4f4f5;
+	}
+
+	.box {
+		width: min(100%, 420px);
+		padding: 18px 18px 14px;
+		background: #fff;
+		transition: border-radius 0.15s var(--ease-out);
+	}
+	.box-text {
+		margin: 0 0 28px;
+		font-size: 1rem;
+		line-height: 1.5;
+		color: #18181b;
+	}
+	.box-footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	.box-meta {
+		color: #a1a1aa;
+		font-size: 0.75rem;
+	}
+	.box-button {
+		padding: 6px 12px;
+		border-radius: 999px;
+		background: #18181b;
+		color: #fff;
+		font-size: 0.8rem;
+		font-weight: 500;
+	}
+
+	.controls {
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 16px;
+		margin-top: 16px;
+	}
+	@media (min-width: 640px) {
+		.controls {
+			grid-template-columns: 3fr 2fr;
+		}
+	}
+
+	.group {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin: 0;
+		padding: 12px 14px 14px;
+		border: 1px solid rgba(0, 0, 0, 0.1);
+		border-radius: 12px;
+		min-width: 0;
+	}
+	.group legend {
+		padding: 0 4px;
+		font-weight: 600;
+		color: #3f3f46;
+	}
+
+	.layer {
+		display: grid;
+		grid-template-columns: 6.5rem 1fr 1fr;
+		gap: 12px;
+		align-items: end;
+		transition: opacity 0.15s var(--ease-out);
+	}
+	.layer:first-of-type {
+		grid-template-columns: 6.5rem 1fr 1fr;
+	}
+	.layer:first-of-type .slider {
+		grid-column: 3;
+	}
+	.layer.is-off .slider {
+		opacity: 0.4;
+	}
+
+	.toggle {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		cursor: pointer;
+		white-space: nowrap;
+		padding-bottom: 2px;
+	}
+	.slider {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		color: #52525b;
+		font-size: 0.78rem;
+	}
+	.slider span {
+		display: flex;
+		justify-content: space-between;
+		gap: 6px;
+	}
+	.slider output {
+		font-variant-numeric: tabular-nums;
+		color: #18181b;
+	}
+	.slider input,
+	.toggle input {
+		accent-color: #18181b;
+	}
+	.slider input {
+		width: 100%;
+		margin: 0;
+	}
+
+	.reset {
+		align-self: flex-start;
+		margin-top: 4px;
+		padding: 5px 12px;
+		border: 1px solid rgba(0, 0, 0, 0.12);
+		border-radius: 999px;
+		background: #fff;
+		font: inherit;
+		cursor: pointer;
+	}
+	.reset:hover {
+		background: #f4f4f5;
+	}
+
+	.css-out {
+		margin: 16px 0 0;
+		padding: 14px 18px;
+		border: 1px solid rgba(31, 35, 40, 0.12);
+		border-radius: 12px;
+		background: #fff;
+		color: #24292e;
+		font-family: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
+		font-size: 0.8rem;
+		line-height: 1.6;
+		overflow-x: auto;
+	}
+	.css-out :global(.tok-sel) { color: #6f42c1; }
+	.css-out :global(.tok-prop) { color: #005cc5; }
+	.css-out :global(.tok-num) { color: #005cc5; }
+	.css-out :global(.tok-unit) { color: #d73a49; }
+	.css-out :global(.tok-fn) { color: #005cc5; }
+	.css-out :global(.tok-kw) { color: #005cc5; }
+</style>

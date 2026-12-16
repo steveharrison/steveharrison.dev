@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import expressiveCode from 'astro-expressive-code';
+import postMedia from './src/plugins/post-media.mjs';
 
 // Code blocks, shadcn-style: a hairline border with 12px corners and no shadow, a muted
 // header bar with the file name, and GitHub's light theme and diff colours on white.
@@ -68,6 +69,8 @@ const codeStyle = {
 
 // https://astro.build/config
 export default defineConfig({
+	// Posts can use ./photo.jpg for files in public/content/media/<post name>/.
+	markdown: { remarkPlugins: [postMedia] },
 	site: 'https://steveharrison.dev',
 	integrations: [expressiveCode(codeStyle), mdx(), sitemap()],
 });
