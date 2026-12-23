@@ -108,8 +108,8 @@ const description = "A macOS app that lists your Photos library by file size, bi
 
     <img class="screenshot" src="/photosbysize/screenshot.png" alt="Photos by Size window listing photos and videos with thumbnails, largest first, with exact file sizes and dates">
 
-    <a class="download" href="/photosbysize/PhotosBySize.zip" download>Download for macOS</a>
-    <p class="fine-print">Free · macOS 14 or later · Nothing is deleted permanently · No data leaves your Mac</p>
+    <a class="download" href="https://apps.apple.com/au/app/photos-by-size/id6811523888?mt=12">Download on the Mac App Store</a>
+    <p class="fine-print">macOS 14 or later · Nothing is deleted permanently · No data leaves your Mac</p>
     <p class="fine-print">
       <a href="/">By Steve Harrison</a> ·
       <a href="/photosbysize/privacy-policy">Privacy</a> ·
@@ -121,7 +121,6 @@ const description = "A macOS app that lists your Photos library by file size, bi
     document.querySelector('a.download').addEventListener('click', function () {
       gtag('event', 'download', {
         app_name: 'Photos by Size',
-        file_name: 'PhotosBySize.zip',
         link_url: this.href,
       });
     });
